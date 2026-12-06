@@ -1,24 +1,53 @@
-import { io } from 'socket.io-client'
+// client/src/lib/socket.js
+// Camada de compatibilidade: redireciona para Supabase Realtime
+// Mantém a mesma API para não quebrar imports existentes
 
-// URL do servidor Socket.IO (backend)
-// Em produção (Firebase + Zeabur), usa VITE_SOCKET_URL
-// Em desenvolvimento, conecta na mesma origem (proxy do Vite)
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || ''
+import { supabase } from './supabase.js'
 
-// Instância única: o servidor mantém o estado da sala, então reconectar
-// com uma socket nova a cada tela quebraria a sessão do jogador.
-export const socket = io(SOCKET_URL, {
-  autoConnect: false,
-  transports: ['websocket', 'polling'],
-  reconnection: true,
-  reconnectionDelay: 600,
-  reconnectionDelayMax: 4000
-})
+// Reexportar supabase como socket para compatibilidade
+export const socket = supabase
 
+// Eventos mapeados para canais Supabase
 export const socketEvents = {
-  state: 'state',
+  state: 'room',
   chat: 'chat',
   reaction: 'reaction',
   kicked: 'kicked',
   roomClosed: 'room:closed'
+}
+
+// Função helper para inscrever-se em uma sala (usada por useRoom antigo se necessário)
+export function subscribeToRoom(code, callbacks) {
+  return supabase.channel(`room:${code}`)
+    .on('postgres_changes', {
+      event: '*',
+      schema: 'public',
+      table: 'rooms',
+      filter: `code=eq.${code}`
+    }, (payload) => callbacks.onState?.(payload.new))
+    .on('postgres_changes', {
+      event: '*',
+      schema: 'public',
+      table: 'participants',
+      filter: `room_code=eq.${code}`
+    }, (payload) => callbacks.onParticipants?.(payload.new))
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'answers',
+      filter: `room_code=eq.${code}`
+    }, (payload) => callbacks.onAnswer?.(payload.new))
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'chat_messages',
+      filter: `room_code=eq.${code}`
+    }, (payload) => callbacks.onChat?.(payload.new))
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'reactions',
+      filter: `room_code=eq.${code}`
+    }, (payload) => callbacks.onReaction?.(payload.new))
+    .subscribe()
 }

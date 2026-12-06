@@ -1,5 +1,6 @@
 # Deploy automático do Frontend para Firebase Hosting
 # Dispara a cada push na branch main
+# Requer secrets: FIREBASE_TOKEN, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
 
 name: Deploy to Firebase Hosting on merge
 
@@ -7,6 +8,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:  # Permite deploy manual
 
 jobs:
   build_and_deploy:
@@ -28,8 +30,8 @@ jobs:
       - name: Build client
         run: npm run build --workspace client
         env:
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
-          VITE_SOCKET_URL: ${{ secrets.VITE_SOCKET_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
